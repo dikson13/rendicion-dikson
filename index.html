@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Rendición Dikson Pro</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <style>
+    body { background:#f8fafc; font-family: ui-sans-serif, system-ui, sans-serif; }
+    /* Estilo para que el scroll sea suave al ir al formulario */
+    html { scroll-behavior: smooth; }
+  </style>
+</head>
+<body class="pb-32">
+
+<div class="max-w-md mx-auto bg-white min-h-screen shadow-xl">
+
+  <header class="bg-slate-900 text-white p-6 text-center rounded-b-3xl">
+    <h1 class="text-3xl font-black text-blue-500 italic">DIKSON</h1>
+    <p class="text-[10px] uppercase tracking-[0.2em] opacity-60">Rendición de Gastos</p>
+  </header>
+
+  <main class="p-5 space-y-6">
+
+    <div class="bg-blue-50 border-2 border-blue-100 rounded-3xl p-4 text-center">
+      <label class="text-[10px] font-black uppercase tracking-widest text-blue-800">Monto Recibido</label>
+      <div class="flex justify-center items-center mt-1">
+        <span class="text-2xl font-black text-blue-400 mr-2">S/</span>
+        <input id="montoInicial" type="number" step="0.01"
+          class="text-4xl font-black text-center bg-transparent outline-none w-full text-blue-600"
+          placeholder="0.00" oninput="actualizar()">
+      </div>
+    </div>
+
+    <div class="border rounded-3xl p-5 text-center shadow-sm bg-white">
+      <div class="flex justify-between text-[10px] font-bold text-slate-400 mb-2 px-2">
+        <span>RECIBIDO: S/ <span id="rRec">0.00</span></span>
+        <span>GASTADO: S/ <span id="rGas">0.00</span></span>
+      </div>
+      <p id="saldo" class="text-5xl font-black text-slate-900 tracking-tighter">S/ 0.00</p>
+      <span id="estado" class="inline-block mt-3 text-[10px] font-black uppercase px-4 py-1 rounded-full bg-slate-100 text-slate-500">
+        Sin datos
+      </span>
+    </div>
+
+    <div id="formContainer" class="bg-slate-900 p-5 rounded-3xl text-white transition-colors duration-500">
+      <input id="editIndex" type="hidden" value="-1">
+      <p id="formTitle" class="text-[10px] font-black uppercase mb-3 text-blue-400 tracking-widest text-center">Registrar Nuevo Gasto</p>
+      
+      <input id="desc" placeholder="Descripción"
+        class="w-full p-3 mb-2 rounded-xl text-black font-bold outline-none border-2 border-transparent focus:border-blue-400">
+
+      <div class="grid grid-cols-2 gap-2 mb-4">
+        <input id="monto" type="number" step="0.01" placeholder="Monto"
+          class="p-3 rounded-xl text-black font-bold outline-none border-2 border-transparent focus:border-blue-400">
+        <input id="fecha" type="date"
+          class="p-3 rounded-xl text-black font-bold outline-none border-2 border-transparent focus:border-blue-400">
+      </div>
+
+      <div class="flex gap-2">
+        <button id="btnGuardar" onclick="agregar()"
+          class="flex-1 bg-blue-600 py-4 rounded-xl font-black uppercase text-xs tracking-widest hover:bg-blue-500 active:scale-95 transition-all">
+          Guardar Gasto
+        </button>
+        <button id="btnCancelar" onclick="cancelarEdicion()"
+          class="hidden bg-red-500 px-5 rounded-xl font-black text-white active:scale-95 transition-all">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="flex justify-between items-center mb-4 px-2">
+        <h3 class="text-[11px] uppercase font-black text-slate-400 tracking-widest">Movimientos</h3>
+        <button onclick="limpiarTodo()" class="text-red-500 text-[10px] font-black uppercase hover:opacity-70">
+          Limpiar Todo
+        </button>
+      </div>
+
+      <div id="lista" class="space-y-3">
+        </div>
+    </div>
+
+  </main>
+</div>
+
+<div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white p-4 border-t border-slate-100 shadow-[0_-10px_20px_rgba(0,0,0,0.05)]">
+  <button onclick="whatsappTexto()"
+    class="w-full bg-green-500 text-white font-black py-4 rounded-2xl text-xs uppercase tracking-widest shadow-lg shadow-green-100 active:scale-95 transition-all">
+    Compartir por WhatsApp
+  </button>
+</div>
+
+<script>
+let gastos = JSON.parse(localStorage.getItem("gastos")) || [];
+
+// Inicialización
+fecha.valueAsDate = new Date();
+montoInicial.value = localStorage.getItem("montoInicial") || "";
+
+function agregar() {
+  const d = desc.value.trim().toUpperCase();
+  const m = parseFloat(monto.value);
+  const f = fecha.value;
+  const index = parseInt(editIndex.value);
+
+  if (!d || isNaN(m) || !f) return alert("Completa todos los campos");
+
+  if (index === -1) {
+    gastos.push({ d, m, f });
+  } else {
+    gastos[index] = { d, m, f };
+    cancelarEdicion();
+  }
+
+  desc.value = "";
+  monto.value = "";
+  actualizar();
+}
+
+function prepararEdicion(index) {
+  const g = gastos[index];
+  desc.value = g.d;
+  monto.value = g.m;
+  fecha.value = g.f;
+  editIndex.value = index;
+
+  // Cambiar aspecto del formulario
+  formContainer.classList.replace("bg-slate-900", "bg-blue-700");
+  formTitle.textContent = "Editando Gasto seleccionado";
+  btnGuardar.textContent = "Actualizar Registro";
+  btnGuardar.classList.replace("bg-blue-600", "bg-orange-500");
+  btnCancelar.classList.remove("hidden");
+
+  // Subir al formulario
+  window.scrollTo({ top: 0 });
+  desc.focus();
+}
+
+function cancelarEdicion() {
+  editIndex.value = "-1";
+  desc.value = "";
+  monto.value = "";
+  fecha.valueAsDate = new Date();
+  
+  formContainer.classList.replace("bg-blue-700", "bg-slate-900");
+  formTitle.textContent = "Registrar Nuevo Gasto";
+  btnGuardar.textContent = "Guardar Gasto";
+  btnGuardar.classList.replace("bg-orange-500", "bg-blue-600");
+  btnCancelar.classList.add("hidden");
+}
+
+function eliminarGasto(index) {
+  if (confirm("¿Eliminar este gasto?")) {
+    gastos.splice(index, 1);
+    if(editIndex.value == index) cancelarEdicion();
+    actualizar();
+  }
+}
+
+function actualizar() {
+  localStorage.setItem("gastos", JSON.stringify(gastos));
+  localStorage.setItem("montoInicial", montoInicial.value);
+
+  const ini = Number(montoInicial.value) || 0;
+  const gas = gastos.reduce((a, g) => a + g.m, 0);
+  const sal = ini - gas;
+
+  rRec.textContent = ini.toFixed(2);
+  rGas.textContent = gas.toFixed(2);
+  saldo.textContent = `S/ ${Math.abs(sal).toFixed(2)}`;
+
+  if (sal > 0) {
+    estado.textContent = "Debo devolver";
+    estado.className = "inline-block mt-3 text-[10px] font-black uppercase px-4 py-1 rounded-full bg-emerald-100 text-emerald-600";
+  } else if (sal < 0) {
+    estado.textContent = "Reembolso a mi favor";
+    estado.className = "inline-block mt-3 text-[10px] font-black uppercase px-4 py-1 rounded-full bg-red-100 text-red-600";
+  } else {
+    estado.textContent = "Cuentas en cero";
+    estado.className = "inline-block mt-3 text-[10px] font-black uppercase px-4 py-1 rounded-full bg-slate-100 text-slate-500";
+  }
+
+  render();
+}
+
+function render() {
+  lista.innerHTML = "";
+  
+  // Agrupar por fecha
+  const porFecha = {};
+  gastos.forEach((g, i) => {
+    porFecha[g.f] = porFecha[g.f] || [];
+    porFecha[g.f].push({...g, originalIndex: i});
+  });
+
+  // Mostrar ordenado por fecha reciente
+  Object.keys(porFecha).sort().reverse().forEach(f => {
+    let html = `<div class="mb-4">
+      <p class="text-[10px] font-black text-blue-500 mb-2 px-1">${f.split("-").reverse().join("/")}</p>`;
+    
+    porFecha[f].forEach(g => {
+      html += `
+        <div class="flex justify-between items-center bg-white border border-slate-100 p-4 rounded-2xl shadow-sm mb-2">
+          <div class="flex-1">
+            <p class="font-bold text-slate-800 text-sm leading-tight">${g.d}</p>
+            <div class="flex gap-4 mt-2">
+               <button onclick="prepararEdicion(${g.originalIndex})" class="text-[10px] font-black text-orange-500 uppercase">Editar</button>
+               <button onclick="eliminarGasto(${g.originalIndex})" class="text-[10px] font-black text-red-400 uppercase">Borrar</button>
+            </div>
+          </div>
+          <div class="text-right">
+            <p class="font-black text-slate-900 text-lg tracking-tighter">S/ ${g.m.toFixed(2)}</p>
+          </div>
+        </div>`;
+    });
+    html += `</div>`;
+    lista.innerHTML += html;
+  });
+}
+
+function limpiarTodo() {
+  if (confirm("¿Borrar todos los movimientos?")) {
+    gastos = [];
+    cancelarEdicion();
+    actualizar();
+  }
+}
+
+function whatsappTexto() {
+  const ini = Number(montoInicial.value) || 0;
+  const gas = gastos.reduce((a, g) => a + g.m, 0);
+  const sal = ini - gas;
+
+  let txt = "📊 *RENDICIÓN DIKSON*\n";
+  txt += "────────────────────\n";
+  txt += `💰 *Recibido:* S/ ${ini.toFixed(2)}\n`;
+  txt += `💸 *Gastado:* S/ ${gas.toFixed(2)}\n`;
+  txt += "────────────────────\n\n";
+
+  const porFecha = {};
+  gastos.forEach(g => {
+    porFecha[g.f] = porFecha[g.f] || [];
+    porFecha[g.f].push(g);
+  });
+
+  Object.keys(porFecha).sort().forEach(f => {
+    txt += `📅 *${f.split("-").reverse().join("/")}*\n`;
+    porFecha[f].forEach(g => {
+      txt += `• ${g.d} — S/ ${g.m.toFixed(2)}\n`;
+    });
+    txt += "\n";
+  });
+
+  txt += "────────────────────\n";
+  txt += sal >= 0
+    ? `✅ *A DEVOLVER:* S/ ${sal.toFixed(2)}`
+    : `⚠️ *REEMBOLSO:* S/ ${Math.abs(sal).toFixed(2)}`;
+
+  window.open("https://api.whatsapp.com/send?text=" + encodeURIComponent(txt));
+}
+
+actualizar();
+</script>
+
+</body>
+</html>
